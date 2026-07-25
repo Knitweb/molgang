@@ -1,6 +1,6 @@
 # Handleiding: Meta AR/VR 3 (Quest 3) + Knitweb / MOLGANG
 
-> **Let op:** Knitweb en MOLGANG hebben op dit moment (juni 2026) **geen eigen VR-app of WebXR-modus**. Deze handleiding gebruikt de **Meta Quest Browser** om de bestaande web-interfaces van Knitweb te bedienen in je headset. Alle acties (toevoegen, stemmen, verkennen, corrigeren) gebeuren via dezelfde P2P-webinterface die ook op desktop/telefoon werkt.
+> **Let op:** Knitweb en MOLGANG draaien in de **Meta Quest Browser** (Quest 2/3/3S). De 2D-pagina's ondersteunen sinds juli 2026 **controllers als muis** (virtuele cursor via de Gamepad API) en een **🎬 Cinema-knop** die de pagina naar het grote theaterscherm van de Quest Browser brengt. Het **3D Lab** heeft daarnaast een echte **WebXR VR-modus** met Touch-controllerbediening (zie §13). Alle acties (toevoegen, stemmen, verkennen, corrigeren) gebeuren via dezelfde P2P-webinterface die ook op desktop/telefoon werkt.
 
 ---
 
@@ -260,6 +260,47 @@ Open op de Quest: `http://<ip-van-de-laptop>:8990`
 - **Verhoog de schermgrootte** van het browservenster in de Quest Browser voor betere leesbaarheid.
 - **Sla belangrijke URLs op als bladwijzer** in de Quest Browser.
 - **Let op batterij en warmte**: de 3D-weergave vraagt veel van de Quest.
+
+---
+
+## 13. Cinema-modus & controllerbediening (Quest 3 / 3S)
+
+### 13.1 🎬 Cinema-modus
+
+Elke MOLGANG-pagina (bar, labs, dashboard, learn) heeft rechtsboven een **🎬 Cinema**-knop.
+
+1. Tik erop met de controllerstraal.
+2. De pagina gaat fullscreen; de Quest Browser schuift het venster dan naar het
+   **grote gebogen theaterscherm** ("cinema screen").
+3. Tik op **🎬 Exit cinema** (of druk op de Oculus-knop) om terug te keren.
+
+### 13.2 Controllers als muis (2D-pagina's)
+
+Zodra je een thumbstick of knop aanraakt verschijnt een **groenblauwe cursor**:
+
+| Invoer | Actie |
+|--------|-------|
+| **Rechter thumbstick** | Cursor bewegen |
+| **Trigger / A** | Klikken op het element onder de cursor |
+| **Linker thumbstick ↑↓** | Pagina scrollen |
+| **B / grip** | Escape (overlay/menu sluiten) |
+
+De cursor verdwijnt vanzelf na een paar seconden zonder invoer. Ook gewone
+(Bluetooth-)gamepads werken zo op desktop en telefoon.
+
+### 13.3 VR-modus in het 3D Lab
+
+Open `lab-3d.html` en tik op **ENTER VR** (rechtsonder op het canvas). In de headset:
+
+| Invoer | Actie |
+|--------|-------|
+| **Trigger vasthouden + hand bewegen** | Molecuul vastpakken en draaien |
+| **Thumbstick ←→** | Molecuul ronddraaien |
+| **Thumbstick ↑↓** | Molecuul dichterbij halen / wegduwen |
+| **A (of X)** | Volgende molecuul van de plank |
+
+Je ziet je Touch-controllers met een teal laserstraal in de scène; het molecuul
+zweeft op borsthoogte voor je.
 
 ---
 
