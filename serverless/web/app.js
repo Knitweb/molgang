@@ -865,7 +865,7 @@ function detectCaptures(s) {
       now.add(sp.cid);
       if (!_capturedSeen.has(sp.cid)) {
         showToast(`${t("toast.spiral.captured")} ${sp.length} links · ${sp.by}`);
-        const card = document.querySelector(`.spiral[data-cid="${sp.cid}"]`);
+        const card = document.querySelector(`.spiral[data-cid="${CSS.escape(sp.cid)}"]`);
         if (card) card.classList.add("flash");
       }
     }

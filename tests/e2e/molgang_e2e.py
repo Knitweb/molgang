@@ -287,6 +287,30 @@ def run_flow(base: str, shots: Path, term: str) -> list[str]:
             _click(page, "#lb-season")            # season toggle switches the board without error
             page.wait_for_timeout(400)
             page.screenshot(path=str(shots / "05-progress.png"))
+
+            # molgang#255 — a peer-supplied name like <img src=x onerror=…> must render
+            # inert through the real render layer: no script execution, no injected
+            # element, the payload visible as literal text.
+            xss = page.evaluate(
+                """() => {
+                  window.__xss = 0;
+                  const hostile = '<img src=x onerror="window.__xss=1">';
+                  renderRecords({ spiral_leaderboard: [{ by: hostile, table: hostile, length: 3 }] });
+                  renderFloor({ tables: [{ id: 't-xss', name: hostile, seats: 2,
+                    seated: [{ name: hostile, avatar: hostile }], fabric: [] }] });
+                  return new Promise((res) => setTimeout(() => res({
+                    fired: window.__xss,
+                    injected: document.querySelectorAll(
+                      '#records-board [onerror], #records-board img, #floor [onerror], #floor img[src$="/x"]').length,
+                    recordText: document.querySelector('#records-board')?.textContent || '',
+                    floorTitle: document.querySelector('#floor h3')?.textContent || '',
+                  }), 300));
+                }"""
+            )
+            if xss["fired"] or xss["injected"]:
+                failures.append("hostile player name executed or injected markup in the bar UI")
+            if "<img" not in xss["recordText"] or "<img" not in xss["floorTitle"]:
+                failures.append("hostile player name was not rendered as literal text")
         finally:
             browser.close()
 
