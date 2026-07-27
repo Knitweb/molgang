@@ -391,6 +391,7 @@ if(navigator.xr){
    · hold trigger + move hand → grab-rotate the molecule
    · thumbstick left/right    → spin it · up/down → push away / pull closer
    · A (or X) button          → next molecule on the shelf
+   · B (or Y) button          → previous molecule on the shelf
    Controller models + teal laser lines make the mapping discoverable. */
 const ctlModels = new XRControllerModelFactory();
 const rayGeo = new THREE.BufferGeometry().setFromPoints(
@@ -426,8 +427,11 @@ function tickVR(dt){
       molGroup.position.z = vrZ;
     }
     const a = !!(gp.buttons[4] && gp.buttons[4].pressed);   // A / X
-    if(a && !vrBtnPrev.get(src)) cycleShelf(1);
-    vrBtnPrev.set(src, a);
+    const b = !!(gp.buttons[5] && gp.buttons[5].pressed);   // B / Y
+    const prev = vrBtnPrev.get(src) || {};
+    if(a && !prev.a) cycleShelf(1);
+    if(b && !prev.b) cycleShelf(-1);
+    vrBtnPrev.set(src, {a, b});
   }
   for(const [ctl, last] of grabbing){
     const d = ctl.position.clone().sub(last);
@@ -441,7 +445,7 @@ renderer.xr.addEventListener('sessionstart', ()=>{
   molGroup.scale.setScalar(0.35);           // Å-scale scene reads huge at arm's length
   ground.position.y = 0.001;                // floor-level contact shadow in room scale
   placeMolGroup();
-  toast("🥽 Trigger = grab · stick = spin/zoom · A = next molecule");
+  toast("🥽 Trigger = grab · stick = spin/zoom · A/B = next/prev molecule");
 });
 renderer.xr.addEventListener('sessionend', ()=>{
   controls.autoRotate = true;

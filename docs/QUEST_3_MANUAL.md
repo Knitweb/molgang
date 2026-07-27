@@ -1,6 +1,6 @@
 # Handleiding: Meta AR/VR 3 (Quest 3) + Knitweb / MOLGANG
 
-> **Let op:** Knitweb en MOLGANG draaien in de **Meta Quest Browser** (Quest 2/3/3S). De 2D-pagina's ondersteunen sinds juli 2026 **controllers als muis** (virtuele cursor via de Gamepad API) en een **🎬 Cinema-knop** die de pagina naar het grote theaterscherm van de Quest Browser brengt. Het **3D Lab** heeft daarnaast een echte **WebXR VR-modus** met Touch-controllerbediening (zie §13). Alle acties (toevoegen, stemmen, verkennen, corrigeren) gebeuren via dezelfde P2P-webinterface die ook op desktop/telefoon werkt.
+> **Let op:** Knitweb en MOLGANG draaien in de **Meta Quest Browser** (Quest 2/3/3S). De 2D-pagina's ondersteunen sinds juli 2026 **controllers als muis** (virtuele cursor via de Gamepad API), een **🎮 controllermenu met opties** (X/Start-knop: snelnavigatie, cursor- en scrollsnelheid, links-/rechtshandig, trillen) en een **🎬 Cinema-knop** die de pagina naar het grote theaterscherm van de Quest Browser brengt. Het **3D Lab** heeft daarnaast een echte **WebXR VR-modus** met Touch-controllerbediening (zie §13). Alle acties (toevoegen, stemmen, verkennen, corrigeren) gebeuren via dezelfde P2P-webinterface die ook op desktop/telefoon werkt.
 
 ---
 
@@ -280,15 +280,37 @@ Zodra je een thumbstick of knop aanraakt verschijnt een **groenblauwe cursor**:
 
 | Invoer | Actie |
 |--------|-------|
-| **Rechter thumbstick** | Cursor bewegen |
+| **Rechter thumbstick** | Cursor bewegen (om te draaien: zie *Cursorstick*-optie) |
 | **Trigger / A** | Klikken op het element onder de cursor |
-| **Linker thumbstick ↑↓** | Pagina scrollen |
-| **B / grip** | Escape (overlay/menu sluiten) |
+| **Linker thumbstick ↑↓ / D-pad ↑↓** | Pagina scrollen |
+| **B / grip** | Terug — controllermenu of overlay sluiten (Escape) |
+| **X / Start / Select** | 🎮 Controllermenu openen/sluiten |
+| **Y** | 🎬 Cinemamodus aan/uit |
 
 De cursor verdwijnt vanzelf na een paar seconden zonder invoer. Ook gewone
 (Bluetooth-)gamepads werken zo op desktop en telefoon.
 
-### 13.3 VR-modus in het 3D Lab
+### 13.3 🎮 Controllermenu & opties
+
+Druk op **X** (of **Start**/**Select**) op de controller, of tik op de
+**🎮-knop** rechtsboven in de header. Er opent een overlay met:
+
+- **Ga naar** — snelkoppelingen naar alle MOLGANG-pagina's (bar, dashboard,
+  labs, viscositeitskamer, leren) plus de cinemamodus, zodat je zonder
+  adresbalk tussen pagina's springt.
+- **Opties** — instellingen die per apparaat bewaard blijven (localStorage):
+
+  | Optie | Waarden | Effect |
+  |-------|---------|--------|
+  | **Cursorsnelheid** | Langzaam / Normaal / Snel | Hoe snel de stick de cursor beweegt |
+  | **Scrollsnelheid** | Langzaam / Normaal / Snel | Hoe snel stick en d-pad scrollen |
+  | **Cursorstick** | Rechterhand / Linkerhand | Welke stick de cursor stuurt (de andere scrolt) |
+  | **Trillen** | Aan / Uit | Haptische tik bij klikken en menu-acties |
+
+In het menu loop je met de **d-pad ↑↓** door de items, activeer je met **A**
+en sluit je met **B**. De taal (NL/EN) volgt de taalkeuze van de site.
+
+### 13.4 VR-modus in het 3D Lab
 
 Open `lab-3d.html` en tik op **ENTER VR** (rechtsonder op het canvas). In de headset:
 
@@ -298,6 +320,7 @@ Open `lab-3d.html` en tik op **ENTER VR** (rechtsonder op het canvas). In de hea
 | **Thumbstick ←→** | Molecuul ronddraaien |
 | **Thumbstick ↑↓** | Molecuul dichterbij halen / wegduwen |
 | **A (of X)** | Volgende molecuul van de plank |
+| **B (of Y)** | Vorige molecuul van de plank |
 
 Je ziet je Touch-controllers met een teal laserstraal in de scène; het molecuul
 zweeft op borsthoogte voor je.
