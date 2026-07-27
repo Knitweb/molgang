@@ -515,11 +515,25 @@ export class MixingTank {
   }
 
   setComposition(wPct, instant = false) {
+    // Capacity-aware lab recomposition: drain water first if the target
+    // does not fit, so the tank never exceeds capacityL (Python parity).
     const w = clamp(wPct / 100, 0, 0.995);
-    const targetSlag = this.waterKg * w / (1 - w);
+    let targetSlag = this.waterKg * w / (1 - w);
+    const volM3 = this.waterKg / RHO_WATER + targetSlag / RHO_SLAG;
+    const capM3 = this.capacityL / 1000;
+    if (volM3 > capM3) {
+      const denom = 1 / RHO_WATER + w / Math.max((1 - w) * RHO_SLAG, 1e-9);
+      this.waterKg = capM3 / denom;
+      targetSlag = this.waterKg * w / (1 - w);
+    }
     const delta = targetSlag - (this.slagKg + this.pourQueueKg);
     if (delta >= 0) {
-      if (instant) { this.slagKg += delta; this._spreadUniform(); }
+      if (instant) {
+        // Collapse any pending pour into the instant recomposition.
+        this.slagKg = targetSlag;
+        this.pourQueueKg = 0;
+        this._spreadUniform();
+      }
       else this.pourQueueKg += delta;
     } else {
       const takeQueue = Math.min(this.pourQueueKg, -delta);
