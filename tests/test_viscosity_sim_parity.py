@@ -60,6 +60,60 @@ out.paste = {{ overload: st2.overload, torque: st2.torque,
 for (let i = 0; i < 200; i++) st2.update(rho85, rh, phi85, 1 / 30);
 out.paste.tripped = st2.tripped;
 
+// ---- silicon-wash level (ultrasound 28/40 kHz) ----
+import {{ SiliconWashLevel, UltrasoundBath, ETA_CAV_LO, ETA_CAV_HI,
+         LIGHT_FRACTION_OF_SLAG }} from '{sim_url}';
+out.cav = {{
+  mid: UltrasoundBath.cavitationEfficiency(
+    Math.sqrt(ETA_CAV_LO * ETA_CAV_HI), 0.0),
+  lo: UltrasoundBath.cavitationEfficiency(ETA_CAV_LO, 0.0),
+  hi: UltrasoundBath.cavitationEfficiency(ETA_CAV_HI, 0.0),
+  phiKill: UltrasoundBath.cavitationEfficiency(0.001, 0.30),
+  phiHalf: UltrasoundBath.cavitationEfficiency(0.001, 0.15),
+}};
+
+function playLevel(on28, on40, seconds) {{
+  const tk = new MixingTank({{ n: 32, waterL: 14, wPct: 20 }});
+  tk.placed = true; tk.stirrer.pluggedIn = true;
+  const lv = new SiliconWashLevel(tk);
+  lv.start();
+  lv.bath.on28 = on28; lv.bath.on40 = on40;
+  tk.stirrer.on = true; tk.stirrer.rpmSet = 60;
+  const dt = 0.1, steps = Math.round(seconds / dt);
+  for (let i = 0; i < steps; i++) {{
+    if (i % 10 === 0 && tk.volumeL < tk.capacityL * 0.97) tk.addWater(0.5);
+    tk.step(dt); lv.step(dt);
+  }}
+  return lv;
+}}
+const lvThick = (() => {{
+  const tk = new MixingTank({{ n: 32, waterL: 14, wPct: 20 }});
+  tk.placed = true; tk.stirrer.pluggedIn = true;
+  const lv = new SiliconWashLevel(tk);
+  lv.start();
+  lv.bath.on28 = lv.bath.on40 = true;
+  for (let i = 0; i < 600; i++) {{ tk.step(0.1); lv.step(0.1); }}
+  return lv;
+}})();
+const lvFull = playLevel(true, true, 360);
+const lv28 = playLevel(true, false, 180);
+const lv40 = playLevel(false, true, 180);
+const lvDual180 = playLevel(true, true, 180);
+const freed = (lv) => lv.lightTotal - (lv.boundCoarse + lv.boundFine);
+out.level = {{
+  light_frac: LIGHT_FRACTION_OF_SLAG,
+  thick_captured: lvThick.capturedPct(),
+  full_captured: lvFull.capturedPct(),
+  full_stars: lvFull.stars(),
+  full_energy_kwh: lvFull.energyKwh(),
+  mass_balance: lvFull.boundCoarse + lvFull.boundFine + lvFull.free
+    + lvFull.froth + lvFull.captured,
+  light_total: lvFull.lightTotal,
+  freed_dual: freed(lvDual180), freed_28: freed(lv28), freed_40: freed(lv40),
+  fine_locked_28: lv28.boundFine > lv28.boundCoarse,
+  coarse_locked_40: lv40.boundCoarse > lv40.boundFine,
+}};
+
 const tank = new MixingTank({{ n: 64, waterL: 12, wPct: 10 }});
 tank.settleBottom();
 const mass0 = tank.grid.totalPhi();
@@ -129,6 +183,28 @@ def test_paste_locks_stalls_and_trips(js):
     assert p["torque"] == pytest.approx(1.5, abs=0.05)
     assert p["p_el"] >= 300.0 - 1e-6  # stall current
     assert p["tripped"] is True
+
+
+def test_cavitation_efficiency_golden_values(js):
+    """Same closed forms as ultrasound.py's proof suite (parity)."""
+    c = js["cav"]
+    assert c["mid"] == pytest.approx(0.5, abs=1e-9)
+    assert c["lo"] == 1.0
+    assert c["hi"] == 0.0
+    assert c["phiKill"] == 0.0
+    assert c["phiHalf"] == pytest.approx(0.5, abs=1e-9)
+
+
+def test_silicon_wash_level_behaviour(js):
+    lv = js["level"]
+    assert lv["light_frac"] == pytest.approx(0.15)
+    assert lv["thick_captured"] < 1.0          # viscosity gate holds
+    assert lv["full_captured"] >= 60.0         # correct play wins
+    assert lv["full_stars"] >= 2
+    assert lv["mass_balance"] == pytest.approx(lv["light_total"], rel=1e-6)
+    assert lv["freed_dual"] > 1.25 * max(lv["freed_28"], lv["freed_40"])
+    assert lv["fine_locked_28"] is True
+    assert lv["coarse_locked_40"] is True
 
 
 def test_mixing_raises_mixedness_and_conserves_mass(js):
