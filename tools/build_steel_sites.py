@@ -314,6 +314,8 @@ def build_site(site):
     conv = _local_xy(lat, lon)
     r_terrain = 2600   # m: rivers/water/rail/roads radius
     r_build = 1400     # m: building footprints radius
+    r_creek = 4200     # m: kreken can run further into the hills than the
+                       # river/rail/road window that frames the plant itself
     q = (
         '[out:json][timeout:180];('
         f'way["waterway"~"^(river|canal|riverbank)$"](around:{r_terrain},{lat},{lon});'
@@ -327,13 +329,29 @@ def build_site(site):
     data = overpass(q)
     els = data.get("elements", [])
 
+    # Kreken (MOLGANG-016) are fetched as their OWN call, not folded into
+    # the main query above: a wide-radius stream layer over hilly terrain
+    # can return far more/heavier geometry than the rest of the site
+    # combined, and made the single combined query 504 on Overpass. Split
+    # + soft-failing so a slow/unavailable stream layer never costs the
+    # rest of the site (rivers/buildings/etc. still ship).
+    creek_q = (f'[out:json][timeout:90];'
+               f'way["waterway"="stream"](around:{r_creek},{lat},{lon});'
+               'out geom tags;')
+    creek_data = overpass(creek_q, soft=True) or {"elements": []}
+    creek_els = creek_data.get("elements", [])
+
     def pts_of(e, min_m=8.0):
         return _decimate([conv(g["lat"], g["lon"]) for g in e["geometry"]], min_m)
 
     clip = r_terrain + 800  # keep lines inside the scene window
+    clip_creek = r_creek + 800
 
     def clipped(e, min_m=8.0):
         return _clip_lines(pts_of(e, min_m), clip)
+
+    def clipped_creek(e, min_m=8.0):
+        return _clip_lines(pts_of(e, min_m), clip_creek)
 
     rivers = []
     for e in _ways_with_geom(els, lambda t: t.get("waterway") in
@@ -341,6 +359,16 @@ def build_site(site):
         for seg in clipped(e):
             rivers.append({"name": e["tags"].get("name", ""),
                            "kind": e["tags"]["waterway"], "pts": seg})
+    # Kreken (MOLGANG-016): tributaries feeding the river from the hills,
+    # kept as a separate list from rivers[] since gameplay treats them
+    # differently (RiverChannel.add_creek() sources, not the routed
+    # channel itself). Capped: hilly terrain can carry many mapped streams.
+    creeks = []
+    for e in _ways_with_geom(creek_els, lambda t: t.get("waterway") == "stream"):
+        for seg in clipped_creek(e):
+            if len(seg) >= 2:
+                creeks.append({"name": e["tags"].get("name", ""), "pts": seg})
+    creeks = creeks[:60]
     water = [seg for e in _ways_with_geom(
         els, lambda t: t.get("natural") == "water"
         or t.get("waterway") == "riverbank") for seg in clipped(e)]
@@ -391,6 +419,7 @@ def build_site(site):
         "coast_nearby_km": dist_coast,
         "rivers": rivers, "water": water, "coast": coast,
         "rail": rail, "roads": roads, "buildings": builds,
+        "creeks": creeks,
     }
     if not builds and not rivers and not water and not coast:
         # OSM has nothing here (thin coverage): do not ship an empty
@@ -401,8 +430,8 @@ def build_site(site):
         json.dump(out, fh, separators=(",", ":"))
     kb = os.path.getsize(path) // 1024
     print(f"[site] {site['name'][:44]:46s} bld={len(builds):3d} "
-          f"riv={len(rivers):3d} water={len(water):3d} coast={len(coast)} "
-          f"delta={delta} {kb} KB")
+          f"riv={len(rivers):3d} creek={len(creeks):3d} water={len(water):3d} "
+          f"coast={len(coast)} delta={delta} {kb} KB")
     return out
 
 

@@ -104,3 +104,40 @@ def test_most_detailed_sites_have_water_context(index):
 def test_full_curated_wave_present(index):
     detailed = [s for s in index["sites"] if s.get("detail")]
     assert len(detailed) >= 40
+
+
+def test_creeks_schema_where_present(index):
+    """MOLGANG-016: kreken (waterway=stream) feeding each river, added to
+    the Overpass query alongside the existing river/water/coast layers.
+    Backward-compatible: older cached site files predate this field, so
+    presence is not required everywhere yet -- only its SHAPE when present.
+    """
+    checked_with_creeks = 0
+    for s in index["sites"]:
+        if not s.get("detail"):
+            continue
+        site = json.loads((DATA / "sites" / f"{s['id']}.json").read_text())
+        if "creeks" not in site:
+            continue
+        assert isinstance(site["creeks"], list)
+        for c in site["creeks"]:
+            assert set(c) >= {"name", "pts"}
+            assert len(c["pts"]) >= 2
+            for x, y in c["pts"]:
+                assert abs(x) <= site["radius_m"] * 2.2
+                assert abs(y) <= site["radius_m"] * 2.2
+        if site["creeks"]:
+            checked_with_creeks += 1
+    if checked_with_creeks == 0:
+        pytest.skip("no site has been refetched with the creeks layer yet")
+
+
+def test_ijmuiden_has_creeks(index):
+    """The flagship site (refetched live to prove the Overpass extension)
+    should carry at least one mapped kreek near the Noordzeekanaal."""
+    tata = [s for s in index["sites"] if s["id"] == "c0"]
+    assert tata, "Tata Steel IJmuiden (c0) must be in the index"
+    site = json.loads((DATA / "sites" / "c0.json").read_text())
+    if "creeks" not in site:
+        pytest.skip("c0 not yet refetched with the creeks layer")
+    assert len(site["creeks"]) >= 1, "expected at least one kreek near IJmuiden"
