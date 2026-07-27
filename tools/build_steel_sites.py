@@ -227,9 +227,24 @@ def build_index():
             continue
         sites.append(s)
     sites.sort(key=lambda s: (s["name"].lower(), s["id"]))
+    # Preserve detail markings and curated fallback entries from any
+    # existing index, so an index refresh never orphans built site files.
+    old_path = os.path.join(DATA, "index.json")
+    if os.path.exists(old_path):
+        with open(old_path) as fh:
+            old = json.load(fh)
+        have = {s["id"] for s in sites}
+        for s in old.get("sites", []):
+            if s.get("detail") or s["id"].startswith("c"):
+                if s["id"] in have:
+                    next(t for t in sites if t["id"] == s["id"])["detail"] = \
+                        s.get("detail", False)
+                else:
+                    sites.append(s)
     out = {"generated": time.strftime("%Y-%m-%d"),
            "attribution": ATTRIBUTION,
-           "count": len(sites), "sites": sites}
+           "count": len(sites), "sites": sites,
+           "detailed": sorted({s["id"] for s in sites if s.get("detail")})}
     with open(os.path.join(DATA, "index.json"), "w") as fh:
         json.dump(out, fh, separators=(",", ":"))
     print(f"[index] {len(sites)} steel sites -> data/index.json")
@@ -243,6 +258,23 @@ def _local_xy(lat0, lon0):
     def conv(lat, lon):
         return (round((lon - lon0) * kx), round(-(lat - lat0) * ky))
     return conv
+
+
+def _clip_lines(pts, lim):
+    """Clip a polyline to |x|,|y| <= lim, splitting where it leaves the
+    window (Overpass `around:` returns whole ways, which can run many km
+    past the site — without splitting, re-entry would draw a chord)."""
+    segs, cur = [], []
+    for p in pts:
+        if abs(p[0]) <= lim and abs(p[1]) <= lim:
+            cur.append(p)
+        elif cur:
+            if len(cur) >= 2:
+                segs.append(cur)
+            cur = []
+    if len(cur) >= 2:
+        segs.append(cur)
+    return segs
 
 
 def _decimate(pts, min_m=8.0):
@@ -298,20 +330,26 @@ def build_site(site):
     def pts_of(e, min_m=8.0):
         return _decimate([conv(g["lat"], g["lon"]) for g in e["geometry"]], min_m)
 
+    clip = r_terrain + 800  # keep lines inside the scene window
+
+    def clipped(e, min_m=8.0):
+        return _clip_lines(pts_of(e, min_m), clip)
+
     rivers = []
     for e in _ways_with_geom(els, lambda t: t.get("waterway") in
                              ("river", "canal")):
-        rivers.append({"name": e["tags"].get("name", ""),
-                       "kind": e["tags"]["waterway"], "pts": pts_of(e)})
-    water = [pts_of(e) for e in _ways_with_geom(
+        for seg in clipped(e):
+            rivers.append({"name": e["tags"].get("name", ""),
+                           "kind": e["tags"]["waterway"], "pts": seg})
+    water = [seg for e in _ways_with_geom(
         els, lambda t: t.get("natural") == "water"
-        or t.get("waterway") == "riverbank")]
-    coast = [pts_of(e) for e in _ways_with_geom(
-        els, lambda t: t.get("natural") == "coastline")]
-    rail = [pts_of(e) for e in _ways_with_geom(
-        els, lambda t: t.get("railway") == "rail")][:120]
-    roads = [pts_of(e) for e in _ways_with_geom(
-        els, lambda t: "highway" in t)][:80]
+        or t.get("waterway") == "riverbank") for seg in clipped(e)]
+    coast = [seg for e in _ways_with_geom(
+        els, lambda t: t.get("natural") == "coastline") for seg in clipped(e)]
+    rail = [seg for e in _ways_with_geom(
+        els, lambda t: t.get("railway") == "rail") for seg in clipped(e)][:140]
+    roads = [seg for e in _ways_with_geom(
+        els, lambda t: "highway" in t) for seg in clipped(e)][:90]
 
     builds = []
     for e in _ways_with_geom(els, lambda t: "building" in t):
@@ -354,6 +392,10 @@ def build_site(site):
         "rivers": rivers, "water": water, "coast": coast,
         "rail": rail, "roads": roads, "buildings": builds,
     }
+    if not builds and not rivers and not water and not coast:
+        # OSM has nothing here (thin coverage): do not ship an empty
+        # terrain — the page falls back to the nearest detailed site.
+        raise RuntimeError("empty terrain (thin OSM coverage)")
     path = os.path.join(DATA, "sites", f"{site['id']}.json")
     with open(path, "w") as fh:
         json.dump(out, fh, separators=(",", ":"))
