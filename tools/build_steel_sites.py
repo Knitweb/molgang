@@ -159,6 +159,10 @@ def overpass(query: str, tries=5, soft=False):
     if os.path.exists(cpath):
         with open(cpath) as fh:
             return json.load(fh)
+    if os.environ.get("STEEL_OFFLINE"):
+        if soft:
+            return None
+        raise RuntimeError("offline mode and not cached")
     body = urllib.parse.urlencode({"data": query}).encode()
     last = None
     for attempt in range(tries):
@@ -377,7 +381,13 @@ def curated_matches(index, limit):
             used.add(best["id"])
             sites.append(best)
         else:
-            print(f"[warn] no index match within 15 km: {name}")
+            # Not (yet) in the index (name bands may still be pending):
+            # trust the curated coordinates and add it as its own entry.
+            extra = {"id": f"c{len(sites)}", "name": name,
+                     "lat": round(lat, 5), "lon": round(lon, 5)}
+            index["sites"].append(extra)
+            sites.append(extra)
+            print(f"[curated] added {name} at {lat},{lon} (no index match)")
     return sites
 
 
@@ -390,19 +400,26 @@ def main():
         index = load_index()
         picked = curated_matches(index, limit)
         print(f"[details] fetching terrain for {len(picked)} sites")
+
+        def flush_index():
+            # Mark incrementally so an interrupted batch still leaves a
+            # usable index (the page filters on `detail`).
+            index["detailed"] = sorted(
+                {s["id"] for s in index["sites"] if s.get("detail")})
+            index["count"] = len(index["sites"])
+            with open(os.path.join(DATA, "index.json"), "w") as fh:
+                json.dump(index, fh, separators=(",", ":"))
+
         done = []
         for s in picked:
             try:
                 build_site(s)
                 done.append(s["id"])
+                s["detail"] = True
+                flush_index()
             except Exception as exc:  # noqa: BLE001 - keep batch going
                 print(f"[fail] {s['name']}: {exc}")
-        for s in index["sites"]:
-            s["detail"] = s["id"] in done or s.get("detail", False)
-        index["detailed"] = sorted(
-            {s["id"] for s in index["sites"] if s.get("detail")})
-        with open(os.path.join(DATA, "index.json"), "w") as fh:
-            json.dump(index, fh, separators=(",", ":"))
+        flush_index()
         print(f"[details] {len(done)} site files written; index updated")
     elif cmd == "site":
         index = load_index()
