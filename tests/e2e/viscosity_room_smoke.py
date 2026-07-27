@@ -71,6 +71,27 @@ def main() -> int:
         check(mix1 > mix0 + 3, f"mixedness rises while stirring ({mix0} -> {mix1}%)")
         page.screenshot(path=str(OUT / "viscosity_room_stirring.png"))
 
+        # Silicon-wash level: start, both channels, gentle stir, fast-forward.
+        page.click("#b-lvl")
+        page.click("#b-28")
+        page.click("#b-40")
+        page.eval_on_selector("#s-rpm", "el => { el.value = 60; "
+                              "el.dispatchEvent(new Event('input')); }")
+        snap = page.evaluate("window.__visc.fastForward(360)")
+        check(snap["captured_pct"] >= 60,
+              f"level: correct play captures {snap['captured_pct']:.0f}% "
+              f"(>=60), {snap['stars']} stars")
+        page.wait_for_timeout(600)
+        cap_txt = page.text_content("#l-cap") or ""
+        check("★" in cap_txt, f"level HUD shows stars ('{cap_txt.strip()}')")
+        page.screenshot(path=str(OUT / "viscosity_room_level.png"))
+
+        # Fresh tank for the paste case below.
+        page.click("#b-reset")
+        page.click("#b-plug")
+        page.click("#b-on")
+        page.wait_for_timeout(400)
+
         # Paste case: 88% slib must overload and trip the breaker.
         page.eval_on_selector("#s-w", "el => { el.value = 88; "
                               "el.dispatchEvent(new Event('input')); }")
