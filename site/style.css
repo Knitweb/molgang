@@ -99,3 +99,9 @@ details.more summary{cursor:pointer;color:var(--ink-dim);font-size:12px}
 .foot{color:var(--ink-dim);font-size:13px;border-top:1px solid var(--line);padding:22px 20px 50px}
 .foot p{margin:4px 0}
 @media (max-width:560px){.northstar{gap:16px;padding:14px}.ns-num{font-size:24px}}
+
+/* Play-the-lab link (site/lab/) */
+.play{margin:14px 0 0}
+.playlink{display:inline-block;padding:8px 14px;border-radius:10px;border:1px solid rgba(94,234,212,.45);
+  background:rgba(94,234,212,.10);color:var(--knit);font-weight:700;font-size:14px}
+.playlink:hover{background:rgba(94,234,212,.18);text-decoration:none}
